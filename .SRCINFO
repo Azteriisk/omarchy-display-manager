@@ -1,0 +1,17 @@
+pkgbase = omarchy-plugin-display-manager-git
+	pkgdesc = Interactive visual display manager, multi-monitor mirror/extend setup & positioning extension for Omarchy Linux
+	pkgver = 1.2.0
+	pkgrel = 1
+	url = https://github.com/Azteriisk/omarchy-display-manager
+	arch = any
+	license = MIT
+	makedepends = git
+	depends = hyprland
+	depends = quickshell
+	depends = python
+	provides = omarchy-plugin-display-manager
+	conflicts = omarchy-plugin-display-manager
+	source = omarchy-plugin-display-manager-git::git+https://github.com/Azteriisk/omarchy-display-manager.git#commit=d2f97bcb8dbe50e309c33e2a39fabbd75e8307d4
+	sha256sums = SKIP
+
+pkgname = omarchy-plugin-display-manager-git

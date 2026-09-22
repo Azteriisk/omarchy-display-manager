@@ -1,33 +1,36 @@
 # Maintainer: Azteriisk <https://github.com/Azteriisk>
 pkgname=omarchy-plugin-display-manager-git
-pkgver=1.0.0.r0.ga6f51e9
+pkgver=1.2.0
 pkgrel=1
-pkgdesc="Interactive visual display manager & drag-and-drop monitor positioning extension for Omarchy Linux"
+pkgdesc="Interactive visual display manager, multi-monitor mirror/extend setup & positioning extension for Omarchy Linux"
 arch=('any')
 url="https://github.com/Azteriisk/omarchy-display-manager"
 license=('MIT')
-depends=('hyprland' 'quickshell')
+depends=('hyprland' 'quickshell' 'python')
 makedepends=('git')
 provides=('omarchy-plugin-display-manager')
 conflicts=('omarchy-plugin-display-manager')
-source=("git+https://github.com/Azteriisk/omarchy-display-manager.git")
-md5sums=('SKIP')
+_commit="d2f97bcb8dbe50e309c33e2a39fabbd75e8307d4"
+source=("${pkgname}::git+https://github.com/Azteriisk/omarchy-display-manager.git#commit=${_commit}")
+sha256sums=('SKIP')
 
 pkgver() {
-  cd "$srcdir/omarchy-display-manager"
-  git describe --long --tags 2>/dev/null | sed 's/\([^-]*-g\)/r\1/;s/-/./g' ||
-  printf "1.0.0.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+  cd "$srcdir/${pkgname}"
+  if tag=$(git describe --long --tags --abbrev=7 2>/dev/null); then
+    echo "$tag" | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf "1.2.0.r%s.%s\n" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
 }
 
 package() {
-  cd "$srcdir/omarchy-display-manager"
+  cd "$srcdir/${pkgname}"
 
-  install -d "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager"
-  install -Dm644 manifest.json "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/manifest.json"
-  install -Dm644 Panel.qml "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/Panel.qml"
-  install -Dm644 Model.js "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/Model.js"
-  install -Dm644 README.md "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/README.md"
-  install -Dm755 install.sh "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/install.sh"
-  install -Dm755 uninstall.sh "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/uninstall.sh"
+  install -dm755 "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager"
+  cp -a manifest.json Panel.qml Model.js scripts install.sh uninstall.sh README.md "$pkgdir/usr/share/omarchy/plugins/azterisk.display-manager/"
+
+  install -dm755 "$pkgdir/usr/bin"
+  ln -sf "/usr/share/omarchy/plugins/azterisk.display-manager/scripts/omarchy-display-apply" "$pkgdir/usr/bin/omarchy-display-apply"
+
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
