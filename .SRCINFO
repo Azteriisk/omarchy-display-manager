@@ -11,7 +11,7 @@ pkgbase = omarchy-plugin-display-manager-git
 	depends = python
 	provides = omarchy-plugin-display-manager
 	conflicts = omarchy-plugin-display-manager
-	source = omarchy-plugin-display-manager-git::git+https://github.com/Azteriisk/omarchy-display-manager.git#commit=d2f97bcb8dbe50e309c33e2a39fabbd75e8307d4
+	source = omarchy-plugin-display-manager-git::git+https://github.com/Azteriisk/omarchy-display-manager.git#commit=a7b0a6d77e801b54368cb068f95c68219530671b
 	sha256sums = SKIP
 
 pkgname = omarchy-plugin-display-manager-git

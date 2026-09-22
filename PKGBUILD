@@ -10,7 +10,7 @@ depends=('hyprland' 'quickshell' 'python')
 makedepends=('git')
 provides=('omarchy-plugin-display-manager')
 conflicts=('omarchy-plugin-display-manager')
-_commit="d2f97bcb8dbe50e309c33e2a39fabbd75e8307d4"
+_commit="a7b0a6d77e801b54368cb068f95c68219530671b"
 source=("${pkgname}::git+https://github.com/Azteriisk/omarchy-display-manager.git#commit=${_commit}")
 sha256sums=('SKIP')
 
