@@ -80,3 +80,44 @@ test("applySmartSnapping works with rotated monitors", () => {
   const snappedLeft = Model.applySmartSnapping(-1075, 0, pEffW, pEffH, sEffW, sEffH);
   assert.strictEqual(snappedLeft.x, -1080);
 });
+
+test("parseModeString parses Hyprland availableMode strings", () => {
+  const p = Model.parseModeString("1920x1080@239.76Hz");
+  assert.strictEqual(p.width, 1920);
+  assert.strictEqual(p.height, 1080);
+  assert.strictEqual(Math.round(p.refresh), 240);
+  assert.strictEqual(p.label, "240Hz");
+  assert.strictEqual(p.mode, "1920x1080@240");
+});
+
+test("getRefreshRatesForRes filters and sorts refresh rates descending", () => {
+  const modes = [
+    "1920x1080@60.00Hz",
+    "1920x1080@239.76Hz",
+    "1920x1080@120.00Hz",
+    "1280x720@60.00Hz"
+  ];
+  const rates = Model.getRefreshRatesForRes(modes, 1920, 1080);
+  assert.strictEqual(rates.length, 3);
+  assert.strictEqual(rates[0].refresh, 240);
+  assert.strictEqual(rates[1].refresh, 120);
+  assert.strictEqual(rates[2].refresh, 60);
+});
+
+test("generateWorkspaceAssignments distributes across 2 monitors", () => {
+  const assignments = Model.generateWorkspaceAssignments(["DP-1", "HDMI-A-1"], 4);
+  assert.strictEqual(assignments.length, 4);
+  assert.strictEqual(assignments[0].monitor, "DP-1");
+  assert.strictEqual(assignments[1].monitor, "HDMI-A-1");
+  assert.strictEqual(assignments[2].monitor, "DP-1");
+  assert.strictEqual(assignments[3].monitor, "HDMI-A-1");
+});
+
+test("generateWorkspaceAssignments handles 3 monitors with mirroring", () => {
+  // 3 monitors connected, but 1 is mirroring, so only 2 extended monitors
+  const assignments = Model.generateWorkspaceAssignments(["DP-1", "DP-2"], 6);
+  assert.strictEqual(assignments[0].monitor, "DP-1");
+  assert.strictEqual(assignments[1].monitor, "DP-2");
+  assert.strictEqual(assignments[2].monitor, "DP-1");
+  assert.strictEqual(assignments[3].monitor, "DP-2");
+});

@@ -16,8 +16,12 @@ mkdir -p "$PLUGINS_DIR"
 # If script is run from a cloned folder outside plugins dir, copy files
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "$SCRIPT_DIR" != "$TARGET_DIR" ]; then
-  mkdir -p "$TARGET_DIR"
+  mkdir -p "$TARGET_DIR/scripts"
   cp -a "$SCRIPT_DIR/manifest.json" "$SCRIPT_DIR/Panel.qml" "$SCRIPT_DIR/Model.js" "$SCRIPT_DIR/README.md" "$TARGET_DIR/"
+  if [ -d "$SCRIPT_DIR/scripts" ]; then
+    cp -a "$SCRIPT_DIR/scripts/"* "$TARGET_DIR/scripts/"
+    chmod +x "$TARGET_DIR/scripts/"*
+  fi
 fi
 
 # Enable plugin via omarchy CLI if available

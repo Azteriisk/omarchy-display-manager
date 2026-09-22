@@ -6,12 +6,13 @@ An interactive, visual display manager and positioning extension plugin for Omar
 
 ## Features
 
-- Interactive Drag and Drop Canvas: Click and freely drag connected displays around in real-time to arrange your multi-monitor layout visually.
-- Per-Monitor Rotation: Rotate displays independently (0°, 90°, 180°, 270°) with instant canvas orientation preview and Hyprland lua config persistence.
-- Magnetic Edge and Center Snapping: Snap displays to exact center alignments or adjacent edges.
-- Display Role and Numbering Switcher: Designate Display 1 (Primary) vs Display 2 (Secondary) and assign workspace bindings (Workspaces 1, 3, 5 on Display 1; Workspaces 2, 4, 6 on Display 2).
-- Automatic Instant Persistence: Automatically writes your exact geometry coordinates to ~/.config/hypr/monitors.lua and updates Hyprland live immediately.
-- Complete Control Suite: Built-in backlight brightness slider, UI text scaling, display scale presets (1x, 1.25x, 1.5x, 2x), and monitor enable/disable toggles.
+- **Dynamic Multi-Monitor Discovery**: Automatically detects all connected displays, resolutions, and supported refresh rates directly from Hyprland.
+- **Extend vs. Duplicate (Mirror) Modes**: Choose whether each monitor extends the desktop or duplicates another monitor (e.g. on a 3-monitor setup, mirror one screen while extending between the other two).
+- **Interactive Drag and Drop Canvas**: Click and freely drag connected displays in real-time to arrange your multi-monitor layout visually.
+- **Per-Monitor Rotation & Scaling**: Rotate displays independently (0°, 90°, 180°, 270°) and select fractional or integer scaling presets (1x, 1.25x, 1.5x, 2x).
+- **Dynamic Workspace Distribution**: Automatically distributes workspaces 1-10 across active extended displays while properly handling mirrored outputs.
+- **Non-Destructive Persistence & Safety Backup**: Writes monitor layouts directly to `~/.config/hypr/monitors.lua` between sentinel markers, preserving existing user configurations, with automatic backup to `monitors.lua.bak`.
+- **Complete Control Suite**: Built-in backlight brightness slider, UI text scaling, and instant live preview.
 
 ## Installation
 

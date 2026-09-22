@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "id": "azterisk.display-manager",
   "name": "Display Manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Azteriisk",
-  "description": "Advanced display controls, visual screen positioning, per-monitor rotation, center offsets, and display renumbering",
+  "license": "MIT",
+  "description": "Advanced display controls, dynamic multi-monitor discovery, extend vs duplicate/mirror modes, visual screen positioning, per-monitor rotation, and workspace management",
   "kinds": [
     "bar-widget"
   ],

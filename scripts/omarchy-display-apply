@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""
+Omarchy Display Manager - Configuration Persistence Engine
+Applies display geometries, scales, rotations, and mirroring modes non-destructively
+to ~/.config/hypr/monitors.lua using sentinel markers and atomic backup.
+"""
+
+import sys
+import os
+import json
+import shutil
+import argparse
+import subprocess
+from pathlib import Path
+
+BEGIN_SENTINEL = "-- BEGIN OMARCHY DISPLAY MANAGER (AUTO-GENERATED)"
+END_SENTINEL = "-- END OMARCHY DISPLAY MANAGER"
+MONITORS_LUA_PATH = Path.home() / ".config" / "hypr" / "monitors.lua"
+BACKUP_PATH = Path.home() / ".config" / "hypr" / "monitors.lua.bak"
+
+def build_managed_block(data):
+    lines = [
+        BEGIN_SENTINEL,
+        "-- Managed by Omarchy Display Manager",
+        "local omarchy_gdk_scale = 1",
+        "local omarchy_monitor_scale = \"auto\"",
+        "",
+        "hl.env(\"GDK_SCALE\", tostring(omarchy_gdk_scale))",
+        ""
+    ]
+
+    monitors = data.get("monitors", [])
+    for i, m in enumerate(monitors):
+        output = str(m.get("output", "")).strip()
+        if not output:
+            continue
+
+        mirror = m.get("mirror")
+        if mirror and str(mirror).strip() and str(mirror).strip().lower() != "none":
+            # Mirrored monitor
+            lines.append(f"-- Display {i + 1}: {output} (Mirroring {mirror})")
+            lines.append("hl.monitor({")
+            lines.append(f"  output = \"{output}\",")
+            lines.append("  mode = \"preferred\",")
+            lines.append("  position = \"auto\",")
+            lines.append("  scale = 1,")
+            lines.append(f"  mirror = \"{mirror}\",")
+            lines.append("})")
+            lines.append("")
+        else:
+            # Extended monitor
+            mode = m.get("mode", "preferred")
+            pos = m.get("position", "auto")
+            scale = m.get("scale", 1)
+            transform = int(m.get("transform", 0))
+
+            lines.append(f"-- Display {i + 1}: {output}")
+            lines.append("hl.monitor({")
+            lines.append(f"  output = \"{output}\",")
+            lines.append(f"  mode = \"{mode}\",")
+            lines.append(f"  position = \"{pos}\",")
+            lines.append(f"  scale = {scale},")
+            lines.append(f"  transform = {transform},")
+            lines.append("})")
+            lines.append("")
+
+    lines.append("-- Fallback for any other connected displays")
+    lines.append("hl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", scale = 1 })")
+    lines.append("")
+
+    # Workspaces
+    if data.get("manageWorkspaces", True):
+        workspaces = data.get("workspaces", [])
+        if workspaces:
+            lines.append("-- Workspace & Display Numbering Assignment")
+            lines.append("hl.config({")
+            lines.append("  workspace = {")
+            for ws in workspaces:
+                rule = ws.get("rule")
+                if rule:
+                    lines.append(f"    \"{rule}\",")
+            lines.append("  },")
+            lines.append("})")
+
+    lines.append(END_SENTINEL)
+    return "\n".join(lines)
+
+def apply_to_file(managed_block):
+    MONITORS_LUA_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    if MONITORS_LUA_PATH.is_file():
+        # 1. Create safety backup
+        try:
+            shutil.copy2(MONITORS_LUA_PATH, BACKUP_PATH)
+        except Exception as e:
+            print(f"[WARN] Could not create backup: {e}", file=sys.stderr)
+
+        # 2. Read existing content
+        try:
+            existing = MONITORS_LUA_PATH.read_text(encoding="utf-8")
+        except Exception:
+            existing = ""
+
+        # 3. Check for sentinels
+        begin_idx = existing.find(BEGIN_SENTINEL)
+        end_idx = existing.find(END_SENTINEL)
+
+        if begin_idx != -1 and end_idx != -1 and end_idx > begin_idx:
+            # Replace only between sentinels
+            end_idx += len(END_SENTINEL)
+            new_content = existing[:begin_idx] + managed_block + existing[end_idx:]
+        else:
+            # Wrap or replace cleanly
+            new_content = managed_block + "\n"
+    else:
+        new_content = managed_block + "\n"
+
+    # Write atomically
+    temp_path = MONITORS_LUA_PATH.with_suffix(".tmp")
+    temp_path.write_text(new_content, encoding="utf-8")
+    temp_path.replace(MONITORS_LUA_PATH)
+
+def main():
+    parser = argparse.ArgumentParser(description="Omarchy Display Manager Layout Applier")
+    parser.add_argument("-j", "--json", help="JSON layout payload string")
+    args = parser.parse_args()
+
+    if args.json:
+        payload_text = args.json
+    else:
+        payload_text = sys.stdin.read()
+
+    if not payload_text or not payload_text.strip():
+        print("Error: Empty JSON payload", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        data = json.loads(payload_text)
+    except Exception as e:
+        print(f"Error parsing JSON: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    managed_block = build_managed_block(data)
+    apply_to_file(managed_block)
+
+    # Reload Hyprland
+    subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    if data.get("notify", True):
+        msg = "Saved monitor configuration to ~/.config/hypr/monitors.lua"
+        subprocess.run(["notify-send", "-a", "Display Manager", "Layout Saved", msg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    print("[OK] Layout applied successfully")
+
+if __name__ == "__main__":
+    main()

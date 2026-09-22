@@ -230,3 +230,90 @@ if (typeof module !== "undefined") {
     applySmartSnapping: applySmartSnapping
   }
 }
+
+/**
+ * Parse an available mode string like "1920x1080@239.76Hz"
+ */
+function parseModeString(str) {
+  if (typeof str !== "string") return null
+  var match = str.match(/^(\d+)x(\d+)@([\d.]+)Hz$/)
+  if (!match) return null
+  var w = parseInt(match[1], 10)
+  var h = parseInt(match[2], 10)
+  var r = parseFloat(match[3])
+  return {
+    raw: str,
+    width: w,
+    height: h,
+    refresh: r,
+    mode: w + "x" + h + "@" + Math.round(r),
+    label: Math.round(r) + "Hz"
+  }
+}
+
+/**
+ * Extract unique refresh rates for a given resolution from an availableModes array
+ */
+function getRefreshRatesForRes(modes, targetW, targetH) {
+  if (!Array.isArray(modes)) return []
+  var rates = []
+  var seen = {}
+  for (var i = 0; i < modes.length; i++) {
+    var parsed = parseModeString(modes[i])
+    if (!parsed) continue
+    if (parsed.width === targetW && parsed.height === targetH) {
+      var rounded = Math.round(parsed.refresh)
+      if (!seen[rounded]) {
+        seen[rounded] = true
+        rates.push({
+          refresh: rounded,
+          label: rounded + "Hz",
+          mode: parsed.width + "x" + parsed.height + "@" + rounded
+        })
+      }
+    }
+  }
+  rates.sort(function(a, b) { return b.refresh - a.refresh })
+  return rates
+}
+
+/**
+ * Generate dynamic workspace assignments for active extended monitors.
+ * Mirrored displays do not receive independent workspace bindings.
+ */
+function generateWorkspaceAssignments(extendedMonitorNames, totalWorkspaces) {
+  var count = (extendedMonitorNames && extendedMonitorNames.length) || 0
+  if (count === 0) return []
+  var total = totalWorkspaces || 10
+  var result = []
+
+  for (var w = 1; w <= total; w++) {
+    var monIdx = 0
+    if (count === 1) {
+      monIdx = 0
+    } else if (count === 2) {
+      monIdx = (w % 2 === 1) ? 0 : 1
+    } else {
+      monIdx = (w - 1) % count
+    }
+
+    var monName = extendedMonitorNames[monIdx]
+    var rule = String(w) + ", monitor:" + monName
+    if (w <= count) {
+      rule += ", default:true"
+    }
+    result.push({
+      workspace: w,
+      monitor: monName,
+      rule: rule
+    })
+  }
+
+  return result
+}
+
+if (typeof module !== "undefined") {
+  module.exports.parseModeString = parseModeString
+  module.exports.getRefreshRatesForRes = getRefreshRatesForRes
+  module.exports.generateWorkspaceAssignments = generateWorkspaceAssignments
+}
