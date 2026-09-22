@@ -219,6 +219,53 @@ Panel {
     if (!actionProc.running) actionProc.running = true
   }
 
+  function setPrimaryMonitor(monName) {
+    if (!monName || monName === root.primaryMonitor) return
+
+    var oldPrimary = root.primaryMonitor
+    var newPrimary = monName
+
+    root.primaryMonitor = newPrimary
+    if (root.secondaryMonitor === newPrimary) {
+      root.secondaryMonitor = oldPrimary
+    }
+
+    // Update geometry dimensions for Primary and Secondary
+    for (var i = 0; i < root.monitorsList.length; i++) {
+      var m = root.monitorsList[i]
+      var isT = (m.transform === 1 || m.transform === 3)
+      var nw = (isT && m.width < m.height) ? m.height : m.width
+      var nh = (isT && m.width < m.height) ? m.width : m.height
+
+      if (m.name === root.primaryMonitor) {
+        root.primaryWidth = nw
+        root.primaryHeight = nh
+        root.primaryScale = root.getMonitorScale(m.name)
+        root.primaryTransform = root.getMonitorTransform(m.name)
+      } else if (m.name === root.secondaryMonitor) {
+        root.secondaryWidth = nw
+        root.secondaryHeight = nh
+        root.secondaryScale = root.getMonitorScale(m.name)
+        root.secondaryTransform = root.getMonitorTransform(m.name)
+      }
+    }
+
+    // Apply live in Hyprland
+    if (root.primaryMonitor && root.secondaryMonitor) {
+      var pMode = modesMap[root.primaryMonitor] || "preferred"
+      var sMode = modesMap[root.secondaryMonitor] || "preferred"
+      actionProc.command = ["hyprctl", "keyword", "monitor", root.primaryMonitor + "," + pMode + ",0x0," + root.primaryScale + ",transform," + root.primaryTransform]
+      if (!actionProc.running) actionProc.running = true
+    }
+
+    savePositioningToConfig()
+  }
+
+  function swapMonitorRoles() {
+    if (!root.secondaryMonitor || !root.primaryMonitor) return
+    setPrimaryMonitor(root.secondaryMonitor)
+  }
+
   function applyPositioning(newX, newY, notify) {
     hasUserPosition = true
     currentX = Math.round(newX)
@@ -265,6 +312,21 @@ Panel {
         })
       }
     }
+
+    // Always ensure primaryMonitor is first in extendedNames so it receives Workspace 1 (and 3, 5, 7, 9)
+    if (root.primaryMonitor && extendedNames.indexOf(root.primaryMonitor) !== -1) {
+      extendedNames.splice(extendedNames.indexOf(root.primaryMonitor), 1)
+      extendedNames.unshift(root.primaryMonitor)
+    }
+
+    // Sort monitorConfigs so primaryMonitor is written first as Display 1, followed by other extended displays, then mirrors
+    monitorConfigs.sort(function(a, b) {
+      if (a.output === root.primaryMonitor) return -1
+      if (b.output === root.primaryMonitor) return 1
+      if (a.mirror && !b.mirror) return 1
+      if (!a.mirror && b.mirror) return -1
+      return 0
+    })
 
     var workspaces = root.autoWorkspaces ? Model.generateWorkspaceAssignments(extendedNames, 10) : []
 
@@ -533,7 +595,7 @@ Panel {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  BarWidgetButton {
+  BarIconButton {
     id: button
     anchors.fill: parent
     bar: root.bar
@@ -725,6 +787,12 @@ Panel {
                     opacity: 0.85
                   }
                 }
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: { root.selectedMonitor = root.primaryMonitor }
+                }
               }
 
               // Secondary Display Box [2] (Interactive Draggable Item / Mirror Overlay)
@@ -804,6 +872,7 @@ Panel {
 
                   onPressed: {
                     root.isDragging = true
+                    root.selectedMonitor = root.secondaryMonitor
                   }
 
                   onPositionChanged: {
@@ -930,7 +999,9 @@ Panel {
                 Button {
                   required property var modelData
                   required property int index
-                  text: (index + 1) + ": " + modelData.name + (root.isMonitorMirrored(modelData.name) ? " [󰍺 Mirror]" : (modelData.name === root.primaryMonitor ? " [Main]" : ""))
+                  readonly property bool isPri: modelData.name === root.primaryMonitor
+                  readonly property bool isMir: root.isMonitorMirrored(modelData.name)
+                  text: (isPri ? "★ [1] " : "☆ [2] ") + modelData.name + (isMir ? " (Mirror)" : "")
                   width: (parent.width - (root.displays.length - 1) * Style.space(6)) / root.displays.length
                   fontSize: Style.font.caption
                   foreground: root.bar.foreground
@@ -939,6 +1010,37 @@ Panel {
                   bordered: true
                   onClicked: { root.selectedMonitor = modelData.name }
                 }
+              }
+            }
+
+            // Display Role & Primary Designation Controls
+            Row {
+              width: parent.width
+              spacing: Style.space(6)
+              visible: root.displays.length > 1 && !root.isMonitorMirrored(root.selectedMonitor)
+
+              Button {
+                text: root.selectedMonitor === root.primaryMonitor
+                  ? "★ Display 1 (WS 1, 3, 5...)"
+                  : "☆ Set as Display 1 (WS 1, 3, 5...)"
+                width: (parent.width - Style.space(6)) / 2
+                fontSize: Style.font.caption
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                active: root.selectedMonitor === root.primaryMonitor
+                bordered: true
+                enabled: root.selectedMonitor !== root.primaryMonitor
+                onClicked: { root.setPrimaryMonitor(root.selectedMonitor) }
+              }
+
+              Button {
+                text: "⇄ Swap Display 1 ⇄ 2"
+                width: (parent.width - Style.space(6)) / 2
+                fontSize: Style.font.caption
+                foreground: root.bar.foreground
+                fontFamily: root.bar.fontFamily
+                bordered: true
+                onClicked: { root.swapMonitorRoles() }
               }
             }
 

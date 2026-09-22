@@ -146,6 +146,24 @@ def main():
     # Reload Hyprland
     subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    # Live workspace alignment: ensure primary display has workspace 1 active
+    try:
+        monitors_cfg = data.get("monitors", [])
+        primary_mon = monitors_cfg[0].get("output") if monitors_cfg else None
+        if primary_mon:
+            mon_out = subprocess.check_output(["hyprctl", "monitors", "-j"], text=True)
+            cur_mons = json.loads(mon_out)
+            if len(cur_mons) > 1:
+                p_cur = next((m for m in cur_mons if m.get("name") == primary_mon), None)
+                ws_id = p_cur.get("activeWorkspace", {}).get("id") if p_cur else None
+                if ws_id and ws_id != 1:
+                    other = next((m for m in cur_mons if m.get("activeWorkspace", {}).get("id") == 1), None)
+                    if other and other.get("name"):
+                        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.workspace.swap_monitors({{ monitor1 = "{primary_mon}", monitor2 = "{other.get("name")}" }})'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ monitor = "{primary_mon}" }})'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
     if data.get("notify", True):
         msg = "Saved monitor configuration to ~/.config/hypr/monitors.lua"
         subprocess.run(["notify-send", "-a", "Display Manager", "Layout Saved", msg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
