@@ -201,12 +201,27 @@ Panel {
     applyLiveMonitor(monName)
   }
 
+  // `hyprctl keyword` is rejected under Hyprland's Lua config ("non-legacy
+  // parsers"), so live changes go through the hl.monitor eval API.
+  function luaStr(v) {
+    return '"' + String(v).replace(/[\\"]/g, "\\$&") + '"'
+  }
+
+  function hyprMonitorCmd(fields) {
+    var parts = []
+    for (var k in fields) {
+      var v = fields[k]
+      parts.push(k + " = " + (typeof v === "string" ? luaStr(v) : String(v)))
+    }
+    return ["hyprctl", "eval", "hl.monitor({ " + parts.join(", ") + " })"]
+  }
+
   function applyLiveMonitor(monName) {
     if (!monName) return
     var isMirror = isMonitorMirrored(monName)
     if (isMirror) {
       var mirrorTarget = getMonitorMirrorTarget(monName)
-      actionProc.command = ["hyprctl", "keyword", "monitor", monName + ",preferred,auto,1,mirror," + mirrorTarget]
+      actionProc.command = hyprMonitorCmd({ output: monName, mode: "preferred", position: "auto", scale: 1, mirror: mirrorTarget })
     } else {
       var m = getMonitorObj(monName)
       var modeStr = modesMap[monName] || (m && m.width && m.height ? (m.width + "x" + m.height + "@" + Math.round(m.refreshRate || 60)) : "preferred")
@@ -214,7 +229,7 @@ Panel {
       var transform = getMonitorTransform(monName)
       var posX = (monName === primaryMonitor) ? 0 : currentX
       var posY = (monName === primaryMonitor) ? 0 : currentY
-      actionProc.command = ["hyprctl", "keyword", "monitor", monName + "," + modeStr + "," + posX + "x" + posY + "," + scale + ",transform," + transform]
+      actionProc.command = hyprMonitorCmd({ output: monName, mode: modeStr, position: posX + "x" + posY, scale: Number(scale) || 1, transform: Number(transform) || 0 })
     }
     if (!actionProc.running) actionProc.running = true
   }
@@ -254,7 +269,7 @@ Panel {
     if (root.primaryMonitor && root.secondaryMonitor) {
       var pMode = modesMap[root.primaryMonitor] || "preferred"
       var sMode = modesMap[root.secondaryMonitor] || "preferred"
-      actionProc.command = ["hyprctl", "keyword", "monitor", root.primaryMonitor + "," + pMode + ",0x0," + root.primaryScale + ",transform," + root.primaryTransform]
+      actionProc.command = hyprMonitorCmd({ output: root.primaryMonitor, mode: pMode, position: "0x0", scale: Number(root.primaryScale) || 1, transform: Number(root.primaryTransform) || 0 })
       if (!actionProc.running) actionProc.running = true
     }
 
@@ -268,8 +283,9 @@ Panel {
 
   function applyPositioning(newX, newY, notify) {
     hasUserPosition = true
-    currentX = Math.round(newX)
-    currentY = Math.round(newY)
+    var fixed = Model.resolveOverlap(newX, newY, primaryEffW, primaryEffH, secondaryEffW, secondaryEffH)
+    currentX = fixed.x
+    currentY = fixed.y
 
     if (secondaryMonitor) {
       applyLiveMonitor(secondaryMonitor)
@@ -366,6 +382,12 @@ Panel {
     } else if (preset === "right-center") {
       x = primaryEffW
       y = centerY
+    } else if (preset === "left-top") {
+      x = -secondaryEffW
+      y = 0
+    } else if (preset === "right-top") {
+      x = primaryEffW
+      y = 0
     }
 
     applyPositioning(x, y, true)
@@ -403,7 +425,7 @@ Panel {
     if (!name) return
     if (enabled && root.enabledDisplayCount <= 1) return
 
-    actionProc.command = ["hyprctl", "keyword", "monitor", name + (enabled ? ",disable" : ",preferred,auto,auto")]
+    actionProc.command = hyprMonitorCmd({ output: name, disabled: enabled ? true : false })
     if (!actionProc.running) actionProc.running = true
   }
 
@@ -865,10 +887,10 @@ Panel {
                   cursorShape: enabled ? Qt.SizeAllCursor : Qt.ArrowCursor
                   drag.target: sBox
                   drag.axis: Drag.XAndYAxis
-                  drag.minimumX: stage.originX - (1500 * root.canvasRatio)
-                  drag.maximumX: stage.originX + (2500 * root.canvasRatio)
-                  drag.minimumY: stage.originY - (1200 * root.canvasRatio)
-                  drag.maximumY: stage.originY + (1500 * root.canvasRatio)
+                  drag.minimumX: stage.originX - ((root.secondaryEffW + 400) * root.canvasRatio)
+                  drag.maximumX: stage.originX + ((root.primaryEffW + 400) * root.canvasRatio)
+                  drag.minimumY: stage.originY - ((root.secondaryEffH + 400) * root.canvasRatio)
+                  drag.maximumY: stage.originY + ((root.primaryEffH + 400) * root.canvasRatio)
 
                   onPressed: {
                     root.isDragging = true
@@ -972,6 +994,33 @@ Panel {
               fontFamily: root.bar.fontFamily
               bordered: true
               onClicked: root.snapToPreset("bottom-current")
+            }
+          }
+
+          // Side attachment presets (left/right of the primary display)
+          Row {
+            width: parent.width
+            spacing: Style.space(6)
+            visible: root.displays.length > 1 && !root.isMonitorMirrored(root.secondaryMonitor)
+
+            Button {
+              text: "Attach Left"
+              width: (parent.width - Style.space(6)) / 2
+              fontSize: Style.font.caption
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              bordered: true
+              onClicked: root.snapToPreset("left-top")
+            }
+
+            Button {
+              text: "Attach Right"
+              width: (parent.width - Style.space(6)) / 2
+              fontSize: Style.font.caption
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              bordered: true
+              onClicked: root.snapToPreset("right-top")
             }
           }
 
