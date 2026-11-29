@@ -121,3 +121,19 @@ test("generateWorkspaceAssignments handles 3 monitors with mirroring", () => {
   assert.strictEqual(assignments[2].monitor, "DP-1");
   assert.strictEqual(assignments[3].monitor, "DP-2");
 });
+
+test("resolveOverlap pushes an overlapping display to the nearest edge", () => {
+  // 1920x1080 secondary at -1500,0 overlaps a 1920x1200 primary -> attach left
+  assert.deepStrictEqual(Model.resolveOverlap(-1500, 0, 1920, 1200, 1920, 1080), { x: -1920, y: 0 });
+  // Mostly to the right -> attach right
+  assert.deepStrictEqual(Model.resolveOverlap(1700, 50, 1920, 1200, 1920, 1080), { x: 1920, y: 50 });
+  // Mostly below -> attach bottom
+  assert.deepStrictEqual(Model.resolveOverlap(0, 1100, 1920, 1200, 1920, 1080), { x: 0, y: 1200 });
+  // Non-overlapping layouts are left alone
+  assert.deepStrictEqual(Model.resolveOverlap(-1920, 0, 1920, 1200, 1920, 1080), { x: -1920, y: 0 });
+  assert.deepStrictEqual(Model.resolveOverlap(0, -1080, 1920, 1200, 1920, 1080), { x: 0, y: -1080 });
+});
+
+test("applySmartSnapping attaches to the left edge from a reachable distance", () => {
+  assert.deepStrictEqual(Model.applySmartSnapping(-1800, 10, 1920, 1200, 1920, 1080), { x: -1920, y: 0 });
+});

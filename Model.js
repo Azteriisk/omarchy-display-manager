@@ -182,6 +182,19 @@ function effectiveDimensions(width, height, scale, transform) {
 /**
  * Apply smart edge & center snapping when dragging secondary monitor around primary
  */
+function snapNearest(val, targets) {
+  var best = val
+  var bestDist = Infinity
+  for (var i = 0; i < targets.length; i++) {
+    var d = Math.abs(val - targets[i].v)
+    if (d <= targets[i].t && d < bestDist) {
+      best = targets[i].v
+      bestDist = d
+    }
+  }
+  return best
+}
+
 function applySmartSnapping(rawX, rawY, pEffW, pEffH, sEffW, sEffH) {
   var x = rawX
   var y = rawY
@@ -189,28 +202,43 @@ function applySmartSnapping(rawX, rawY, pEffW, pEffH, sEffW, sEffH) {
   var centerX = (pEffW - sEffW) / 2
   var centerY = (pEffH - sEffH) / 2
 
-  // Horizontal edge/center snapping
-  x = snapCoordinate(x, 0, 30)
-  x = snapCoordinate(x, centerX, 30)
-  x = snapCoordinate(x, pEffW - sEffW, 30)
+  // Tolerances are in Hyprland pixels; the canvas draws at ~5% scale, so
+  // they must be large enough to be reachable with the mouse. Each axis snaps
+  // to the single nearest target (chaining snaps made positions cascade).
+  var ALIGN = 120
+  var ATTACH = 160
 
-  // Vertical edge/center snapping
-  y = snapCoordinate(y, 0, 30)
-  y = snapCoordinate(y, centerY, 30)
-  y = snapCoordinate(y, pEffH - sEffH, 30)
-
-  // Top / Bottom attachment snapping
-  y = snapCoordinate(y, pEffH, 35)      // Bottom attachment
-  y = snapCoordinate(y, -sEffH, 35)     // Top attachment
-
-  // Left / Right attachment snapping
-  x = snapCoordinate(x, pEffW, 35)      // Right attachment
-  x = snapCoordinate(x, -sEffW, 35)     // Left attachment
+  x = snapNearest(x, [
+    { v: 0, t: ALIGN }, { v: centerX, t: ALIGN }, { v: pEffW - sEffW, t: ALIGN },
+    { v: pEffW, t: ATTACH }, { v: -sEffW, t: ATTACH }
+  ])
+  y = snapNearest(y, [
+    { v: 0, t: ALIGN }, { v: centerY, t: ALIGN }, { v: pEffH - sEffH, t: ALIGN },
+    { v: pEffH, t: ATTACH }, { v: -sEffH, t: ATTACH }
+  ])
 
   return {
     x: Math.round(x),
     y: Math.round(y)
   }
+}
+
+/**
+ * If the secondary display overlaps the primary (primary at 0,0), push it to
+ * the nearest edge so Hyprland never gets an overlapping layout.
+ */
+function resolveOverlap(x, y, pEffW, pEffH, sEffW, sEffH) {
+  var overlaps = x < pEffW && x + sEffW > 0 && y < pEffH && y + sEffH > 0
+  if (!overlaps) return { x: Math.round(x), y: Math.round(y) }
+
+  var candidates = [
+    { x: -sEffW, y: y, d: Math.abs(x + sEffW) },   // left
+    { x: pEffW, y: y, d: Math.abs(pEffW - x) },    // right
+    { x: x, y: -sEffH, d: Math.abs(y + sEffH) },   // top
+    { x: x, y: pEffH, d: Math.abs(pEffH - y) }     // bottom
+  ]
+  candidates.sort(function (a, b) { return a.d - b.d })
+  return { x: Math.round(candidates[0].x), y: Math.round(candidates[0].y) }
 }
 
 if (typeof module !== "undefined") {
@@ -227,7 +255,8 @@ if (typeof module !== "undefined") {
     rotationDegrees: rotationDegrees,
     rotationName: rotationName,
     effectiveDimensions: effectiveDimensions,
-    applySmartSnapping: applySmartSnapping
+    applySmartSnapping: applySmartSnapping,
+    resolveOverlap: resolveOverlap
   }
 }
 
